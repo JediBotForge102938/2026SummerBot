@@ -15,6 +15,7 @@ import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.pedropathing.utils.Angle;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import org.firstinspires.ftc.teamcode.pedro.PedroMotionTest;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -141,13 +142,12 @@ class TestsHold extends TuningOpMode<Boolean> {
     public Boolean runTuningOpMode() throws InterruptedException {
         Follower follower = followerFunction.apply(hardwareMap);
         follower.setPose(Pose.zero());
+        PedroMotionTest test = new PedroMotionTest(follower, PedroMotionTest.Mode.HOLD, 0);
         Thread.sleep(1000);
         waitForStart();
-        follower.setPose(Pose.zero());
-        follower.update();
-        follower.hold(Pose.zero());
+        test.start();
         while (opModeIsActive()) {
-            follower.update();
+            test.update();
         }
         return true;
     }
@@ -168,27 +168,14 @@ class TestsLine extends TuningOpMode<Boolean> {
         Follower follower = followerFunction.apply(hardwareMap);
         follower.setPose(Pose.zero());
 
-        boolean forward = true;
-
-        Path path1 = line(Pose.zero(), new Pose(distance,0, 0)).constant(0);
-        Path path2 = line(new Pose(distance,0, 0), Pose.zero()).constant(0);
+        PedroMotionTest test = new PedroMotionTest(follower, PedroMotionTest.Mode.LINE, distance);
 
         Thread.sleep(1000);
         waitForStart();
-        follower.setPose(Pose.zero());
-        follower.update();
-        follower.follow(path1);
+        test.start();
 
         while (opModeIsActive()) {
-            follower.update();
-            if (follower.atParametricEnd()) {
-                if (forward) {
-                    follower.follow(path2);
-                } else {
-                    follower.follow(path1);
-                }
-                forward = !forward;
-            }
+            test.update();
         }
         return true;
     }
@@ -209,27 +196,14 @@ class TestsCurve extends TuningOpMode<Boolean> {
         Follower follower = followerFunction.apply(hardwareMap);
         follower.setPose(Pose.zero());
 
-        boolean forward = true;
-
-        Path path1 = curve(Pose.zero(), new Pose(distance + 0,0), new Pose(distance,distance)).tangent();
-        Path path2 = curve(new Pose(distance,distance), new Pose(distance,0), Pose.zero()).tangent();
+        PedroMotionTest test = new PedroMotionTest(follower, PedroMotionTest.Mode.CURVE, distance);
 
         Thread.sleep(1000);
         waitForStart();
-        follower.setPose(Pose.zero());
-        follower.update();
-        follower.follow(path1);
+        test.start();
 
         while (opModeIsActive()) {
-            follower.update();
-            if (follower.atParametricEnd()) {
-                if (forward) {
-                    follower.follow(path2);
-                } else {
-                    follower.follow(path1);
-                }
-                forward = !forward;
-            }
+            test.update();
         }
         return true;
     }

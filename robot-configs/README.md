@@ -327,6 +327,16 @@ controller gains or drive commands. For a connected, authorized Control Hub,
 capture a supervised run with the SDK's `adb logcat -v threadtime
 PedroBraking:I '*:S'` and stop capture afterward.
 
+The Driver Station also lists **Pedro Hold Test**, **Pedro Line Test**, and
+**Pedro Curve Test** under **2 - (Tests)**. These ordinary OpModes use the same
+motion behavior and active profile as the AutoTune tests without a browser or
+webserver connection. During INIT, Line and Curve distance defaults to 48
+inches; Gamepad 1 D-pad left/right changes it by 6 inches (6-144 inches).
+START resets the pose to zero and begins immediately. Line and Curve repeat
+until STOP; Curve's tangent heading reverses for the return. Live pose and
+velocity are displayed. These tests do not set a speed limit or avoid
+obstacles: use a clear area with room for overshoot and STOP ready.
+
 Landmark Travel Test uses Pedro's native OTOS and mecanum drivetrain. During INIT,
 select the robot's actual starting pose and place the robot at the displayed
 `Place robot at` pose; the selection does not move it. Starting poses next to a

@@ -71,9 +71,9 @@
         <p><strong>Calibrate OTOS first, upload the profile, and recheck it before Foresight.</strong> Changing the measurement scale afterward changes the data on which the controller was tuned. Do not mix an old gain measurement with a new sensor calibration and assume the combination is validated.</p>
         <pre><code>linear scalar = actual push distance / measured forward X
 example: 48 inches / 46 inches = approximately 1.0435</code></pre>
-        <p>The OTOS tuner measures with scalars initially set to 1.0. Pose Test uses the selected profile's scalars, so the two can show different distances. Supported scalars are <strong>0.872 through 1.127</strong>. If a carefully measured 48-inch push reports 60 inches, the requested scalar is 0.8 and is unsupported. Do not clamp it to an accepted number: check the requested distance, start/reset timing, sensor mounting height, lens, surface, and live tracking.</p>
-        <p>Our localizer and OTOS tuner use the profile's mounting rotation. CompetitionBot has a different sensor mounting from StarterBot; its correction must not be copied to StarterBot. Pedro does not currently apply the profile's physical sensor position offsets. Keep the recorded mounting geometry; a generated <code>Pose(-0.0, -0.0, ...)</code> is not evidence that an off-center sensor is actually centered.</p>
-        <p>Likewise, the physical StarterBot has a Pedro-specific strafe correction. It does not change OTOS axes, CompetitionBot, or the simulator. A webpage instruction to move left must produce physical leftward movement and positive Y near zero heading. Fix a mismatch before fitting motion data.</p>
+        <p>The OTOS tuner measures with scalars initially set to 1.0. Pose Test uses the selected profile's scalars, so the two can show different distances. Supported scalars are <strong>0.872 through 1.127</strong>; measurements outside that range need further investigation.</p>
+        <p>Our localizer and OTOS tuner use the profile's mounting rotation. CompetitionBot has a different sensor mounting from StarterBot; its correction must not be copied to StarterBot. Pedro does not currently apply the profile's physical sensor position offsets.</p>
+        <p>Verify that commanded motion matches physical motion before fitting motion data. Near zero heading, moving left should produce a positive Y reading.</p>
 
         <h2 id="prepare">Prepare the robot and open AutoTune</h2>
         <div class="tip"><strong>Instructor-supervised hardware only:</strong> use a clear practice area with room beyond the requested distance, keep mechanisms inactive and people outside the motion envelope, and assign a driver to Driver Station STOP. Some tuning steps use full power and may coast or overshoot. A small requested distance is not a low-speed setting. STOP before inspecting or repositioning hardware.</div>
@@ -118,9 +118,6 @@ at 20 inches/second: 1.0 + 0.8 = 1.8 inches
 at 40 inches/second: 2.0 + 3.2 = 5.2 inches</code></pre>
         <p>Doubling speed doubles the linear contribution but quadruples the quadratic one. Foresight uses velocity and the braking model to predict where the robot will stop. Hold can therefore react to a bad velocity estimate even when the displayed position looks reasonable.</p>
         <p><strong>Braking coefficients are not the same as brake feedforward.</strong> The coefficients model stopping displacement; feedforward estimates drive effort for a requested velocity. Heading has its own gain and braking coefficients, separate from both OTOS's angular scalar and the translation model.</p>
-        <p>A negative quadratic can make a fitted distance curve bend downward. The inverse calculation may then have no real velocity solution for a requested stopping distance, producing <code>NaN</code>. A real rejected StarterBot strafe fit reached that limit at approximately 1.76 inches at braking aggression 1: even a 4-inch correction was beyond its mathematical range.</p>
-        <p>Negative results need review, not a blind sign flip or automatic acceptance. A negative heading term must be evaluated over plausible angular speeds rather than treated as identical to a failed translation fit. Positive coefficients also do not prove a good fit: repeated trials, stable readings, correct motion direction, and independently checked stops still matter.</p>
-
         <h2 id="review">Review, save, and selectively repeat</h2>
         <ol>
           <li>Keep the raw generated output and label the robot, active configuration, calibration, and conditions. Compare repeated measurements; do not overwrite the only record of an inconsistent run.</li>
@@ -129,10 +126,11 @@ at 40 inches/second: 2.0 + 3.2 = 5.2 inches</code></pre>
           <li>Use <strong>Braking Only</strong> for a later isolated forward, strafe, or heading braking rerun. Translation distances must be at least 15 inches; the default is 36. These are the same powered tests as in the full procedure, not gentle low-speed versions.</li>
           <li>Forward/strafe reruns use the saved robot-specific heading gain and heading braking model to keep the robot straight. If those are not configured, establish them first. Heading Braking can run without a saved Foresight configuration.</li>
         </ol>
-        <p>The selective procedure returns replacement coefficients and flags negative fits. <strong>It does not save or deploy them automatically.</strong> Its translation tests show position, velocity, heading, angular velocity, and commanded power; Robot Controller logs use the tag <code>PedroBraking</code>. Use these measurements to distinguish a noisy sensor from a rapidly reversing command.</p>
+        <p>The selective procedure returns replacement coefficients; <strong>it does not save or deploy them automatically.</strong></p>
         <p>Repeat the full sequence after a major sensor, drivetrain, or configuration correction that changes the basis of several measurements. Use the isolated procedure when only one braking fit needs rechecking and its heading dependencies are already established. OTOS angular calibration is not a substitute for Foresight's heading control settings.</p>
 
         <h2 id="tests">Validate Hold, Line, then Curve</h2>
+        <p>These tests are available in AutoTune under <strong>Tests</strong>, or directly in Driver Station under <strong>2 - (Tests)</strong> as <strong>Pedro Hold Test</strong>, <strong>Pedro Line Test</strong>, and <strong>Pedro Curve Test</strong>. The direct OpModes do not require a webserver connection. In INIT, use Gamepad 1 D-pad left/right to adjust Line or Curve distance in 6-inch steps from 6 to 144 inches; the default is 48. START begins immediately, and STOP ends the test.</p>
         <p>Start each test from its declared zero pose, with the same matching physical profile and installed app. These tests use that robot's Foresight settings; they do not impose a special classroom low-speed limit or avoid obstacles. The instructor must approve the area and operating conditions.</p>
         <table>
           <thead><tr><th>Test</th><th>What it requests</th><th>What to evaluate</th></tr></thead>
@@ -146,14 +144,14 @@ at 40 inches/second: 2.0 + 3.2 = 5.2 inches</code></pre>
         <p>At the default D = 48 inches, the curve spans approximately 4 feet forward and 4 feet left, plus robot size and overshoot. The following is a path-definition example, not a complete OpMode:</p>
         <pre><code>Path straight = line(Pose.zero(), new Pose(24, 0, 0)).constant(0);
 Path curved = curve(Pose.zero(), new Pose(24, 0), new Pose(24, 24)).tangent();</code></pre>
-        <p>See the exact tests in <a href="../../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/procedures/Tests.java"><code>Tests.java</code></a>. STOP if motion is unstable; inspect pose, velocity, direction, and the installed settings before changing gains. Smooth manual TeleOp does not prove a sensor-driven closed loop will be smooth.</p>
+        <p>See the test implementation in <a href="../../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/PedroMotionTest.java"><code>PedroMotionTest.java</code></a>. STOP if motion is unstable. Smooth manual TeleOp does not prove a sensor-driven closed loop will be smooth.</p>
 
         <h2 id="practice">Practice: predict, measure, explain</h2>
         <p>Rotate driver, navigator, and recorder roles. With one shared robot, other teams can draw paths, inspect the code, and review recorded measurements while one team works with the instructor.</p>
         <ol>
           <li><strong>Paper prediction:</strong> sketch a 24-inch line and curve. Mark X/Y axes and heading arrows, including the curve's return heading. Identify the curve's control point.</li>
           <li><strong>Sensor check:</strong> with motors inactive, compare a measured forward movement, left movement, and rotation with Pose Test. Record the actual and reported distances instead of saying only that tracking works.</li>
-          <li><strong>Calibration reasoning:</strong> calculate the scalar for 48 actual inches and 46 reported inches. Then calculate it for 48 actual and 60 reported. Explain why the second result must be investigated rather than clamped.</li>
+          <li><strong>Calibration reasoning:</strong> calculate the scalar for 48 actual inches and 46 reported inches. Explain how applying it changes the reported distance.</li>
           <li><strong>Instructor-led identification:</strong> follow the calibration/upload/recheck order, then observe the approved Foresight run or review an instructor's recorded output. Match each generated coefficient to the step that measured it.</li>
           <li><strong>Validation:</strong> once accepted values are deployed, observe Hold, then Line, then Curve. Record signed endpoint error and heading as well as whether motion looks smooth. Do not progress to a harder test while the simpler one shakes.</li>
           <li><strong>Teach-back:</strong> choose the next measurement or isolated rerun from the evidence. Explain why it is more useful than changing several gains at once.</li>
@@ -176,14 +174,14 @@ Path curved = curve(Pose.zero(), new Pose(24, 0), new Pose(24, 24)).tangent();</
           <li>At a zero-heading start, which movement increases Y? What changes when the robot turns a quarter turn?</li>
           <li>Why must OTOS calibration be applied before Foresight identification?</li>
           <li>Does calibrating the OTOS angular scalar establish the heading correction gain?</li>
-          <li>Which step produces the suspect strafe quadratic? Do you always need the full procedure to repeat it?</li>
-          <li>Why can a negative quadratic make a stopping calculation undefined? Why is a positive one not proof of good tuning?</li>
+          <li>Which step measures strafe braking? Do you always need the full procedure to repeat it?</li>
+          <li>How do the linear and quadratic terms change when speed doubles?</li>
           <li>What does Curve Test's middle point do, and which way does the robot face on its return?</li>
           <li>Where do sensor scalars and Foresight values live, and which deployment applies each?</li>
         </ol>
         <details>
           <summary>Check your explanations after discussing</summary>
-          <p>1: The localizer estimates pose/velocity; Foresight calculates corrections; AutoTune runs measurements and tests. 2: Left increases Y at zero heading; after a counterclockwise quarter turn, robot-forward also increases Y in the original frame. 3: Controller models must be fitted to the measurement scale they will actually use. 4: No; sensor accuracy and motion-control gain/braking are different. 5: Strafe Braking; Braking Only can repeat it once saved heading dependencies are available. 6: The fitted curve can have a maximum distance with no real inverse above it; positive values can still come from inaccurate or inconsistent measurements. 7: It shapes the curve, not a required stop; tangent heading faces the return direction. 8: OTOS scalars live in the matching JSON profile and require profile upload; Foresight values live in the matching Java method and require an app rebuild/install.</p>
+          <p>1: The localizer estimates pose/velocity; Foresight calculates corrections; AutoTune runs measurements and tests. 2: Left increases Y at zero heading; after a counterclockwise quarter turn, robot-forward also increases Y in the original frame. 3: Controller models must be fitted to the measurement scale they will actually use. 4: No; sensor accuracy and motion-control gain/braking are different. 5: Strafe Braking; Braking Only can repeat it once saved heading dependencies are available. 6: The linear contribution doubles and the quadratic contribution quadruples. 7: It shapes the curve, not a required stop; tangent heading faces the return direction. 8: OTOS scalars live in the matching JSON profile and require profile upload; Foresight values live in the matching Java method and require an app rebuild/install.</p>
         </details>
         <p>Further reading: <a href="https://pedropathing.com/docs/pathing/tuning">Pedro tuning documentation</a>. Follow this repository's procedures and current robot configuration when examples differ.</p>
         <nav class="lesson-nav" aria-label="Lesson navigation">
