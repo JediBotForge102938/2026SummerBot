@@ -12,7 +12,9 @@ import org.firstinspires.ftc.teamcode.telemetry.TelemetryTable;
 /** Owns the pre-start menu; consumers read the locked selections at START. */
 public class ConfigurationSubsystem {
     public enum StartingSpot { AUDIENCE, SCORING }
-    private enum MenuRow { ALLIANCE, DRIVE_MODE, STARTING_SPOT, DRIVE_SPEED, BUMPER_SPEED, CONTROLLERS }
+    private enum MenuRow {
+        ALLIANCE, DRIVE_MODE, STARTING_SPOT, DRIVE_SPEED, BUMPER_SPEED, CONTROLLERS, GATE_MODE
+    }
 
     private Telemetry telemetry;
     private String robotProfileName;
@@ -25,6 +27,8 @@ public class ConfigurationSubsystem {
     private int driveSpeedPercent;
     private int bumperSpeedPercent;
     private boolean twoControllers;
+    private boolean gateModeEnabled;
+    private boolean manualGate;
     private boolean locked;
     private final MenuInput firstInput = new MenuInput();
     private final MenuInput secondInput = new MenuInput();
@@ -53,6 +57,14 @@ public class ConfigurationSubsystem {
 
     public void init(Telemetry telemetry, Gamepad gamepad, DriveModePreferences preferences,
             boolean speedSettingsEnabled) {
+        init(telemetry, gamepad, preferences, speedSettingsEnabled, false);
+    }
+
+    public void init(Telemetry telemetry, Gamepad gamepad, DriveModePreferences preferences,
+            boolean speedSettingsEnabled, boolean gateModeEnabled) {
+        if (gateModeEnabled && !speedSettingsEnabled) {
+            throw new IllegalArgumentException("Gate mode requires the TeleOp configuration menu");
+        }
         this.telemetry = telemetry;
         this.preferences = preferences;
         robotProfileName = null;
@@ -61,6 +73,8 @@ public class ConfigurationSubsystem {
         fieldCentric = preferences.getConfigurationFieldCentric();
         startingSpot = preferences.isScoringStart() ? StartingSpot.SCORING : StartingSpot.AUDIENCE;
         this.speedSettingsEnabled = speedSettingsEnabled;
+        this.gateModeEnabled = gateModeEnabled;
+        manualGate = gateModeEnabled && preferences.isManualGate();
         twoControllers = false;
         if (speedSettingsEnabled) {
             driveSpeedPercent = preferences.getDriveSpeedPercent();
@@ -94,7 +108,9 @@ public class ConfigurationSubsystem {
                         && !secondGamepad.dpad_left);
         if (!locked) {
             MenuRow[] rows = MenuRow.values();
-            int rowCount = speedSettingsEnabled ? rows.length : MenuRow.STARTING_SPOT.ordinal() + 1;
+            int rowCount = gateModeEnabled ? rows.length
+                    : speedSettingsEnabled ? MenuRow.CONTROLLERS.ordinal() + 1
+                    : MenuRow.STARTING_SPOT.ordinal() + 1;
             if (up && !down) {
                 row = rows[(row.ordinal() + rowCount - 1) % rowCount];
             } else if (down && !up) {
@@ -139,6 +155,10 @@ public class ConfigurationSubsystem {
                         preferences.saveTwoControllers(!twoControllers);
                         twoControllers = !twoControllers;
                         break;
+                    case GATE_MODE:
+                        preferences.saveManualGate(!manualGate);
+                        manualGate = !manualGate;
+                        break;
                 }
             }
         }
@@ -182,6 +202,10 @@ public class ConfigurationSubsystem {
         return twoControllers;
     }
 
+    public boolean isManualGate() {
+        return manualGate;
+    }
+
     private static int adjustSpeed(int value, boolean increase) {
         return Math.max(0, Math.min(100, value + (increase ? 5 : -5)));
     }
@@ -218,6 +242,9 @@ public class ConfigurationSubsystem {
             menuLine(MenuRow.DRIVE_SPEED, "Drive speed", currentDriveSpeed + "%");
             menuLine(MenuRow.BUMPER_SPEED, "Bumper speed", currentBumperSpeed + "%");
             menuLine(MenuRow.CONTROLLERS, "Controllers", twoControllers ? "2" : "1");
+            if (gateModeEnabled) {
+                menuLine(MenuRow.GATE_MODE, "Gate mode", manualGate ? "Manual" : "Auto");
+            }
         }
     }
 

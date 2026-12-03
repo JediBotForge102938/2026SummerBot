@@ -319,6 +319,44 @@ public class DriveModePreferencesTest {
         assertThrows(IllegalStateException.class, () -> preferences.saveTwoControllers(false));
     }
 
+    @Test
+    public void competitionGateModeDefaultsToAutoPersistsAndLocks() {
+        Map<String, Boolean> saved = new HashMap<>();
+        when(storage.getBoolean(anyString(), anyBoolean())).thenAnswer(invocation ->
+                saved.getOrDefault(invocation.getArgument(0), invocation.getArgument(1)));
+        when(editor.putBoolean(anyString(), anyBoolean())).thenAnswer(invocation -> {
+            saved.put(invocation.getArgument(0), invocation.getArgument(1));
+            return editor;
+        });
+        Gamepad driver = mock(Gamepad.class);
+        Gamepad gunner = mock(Gamepad.class);
+        ConfigurationSubsystem menu = new ConfigurationSubsystem();
+        menu.init(mock(Telemetry.class), driver, preferences, true, true);
+        assertFalse(menu.isManualGate());
+        gunner.dpad_up = true;
+        menu.updateInit(driver, gunner);
+        gunner.dpad_up = false;
+        menu.updateInit(driver, gunner);
+        gunner.dpad_right = true;
+        menu.updateInit(driver, gunner);
+        assertTrue(menu.isManualGate());
+        verify(editor).putBoolean("competition_manual_gate", true);
+        ConfigurationSubsystem restored = new ConfigurationSubsystem();
+        restored.init(mock(Telemetry.class), driver, new DriveModePreferences(context), true, true);
+        assertTrue(restored.isManualGate());
+        menu.lock();
+        gunner.dpad_right = false;
+        menu.updateInit(driver, gunner);
+        gunner.dpad_left = true;
+        menu.updateInit(driver, gunner);
+        assertTrue(menu.isManualGate());
+        ConfigurationSubsystem starter = new ConfigurationSubsystem();
+        starter.init(mock(Telemetry.class), driver, preferences, true);
+        assertFalse(starter.isManualGate());
+        when(editor.commit()).thenReturn(false);
+        assertThrows(IllegalStateException.class, () -> preferences.saveManualGate(false));
+    }
+
     @Test public void intakeSpeedDefaultsAndOverridesAreSeparatePerRobot() {
         Map<String, Integer> saved = new HashMap<>();
         when(storage.getInt(anyString(), anyInt())).thenAnswer(invocation ->

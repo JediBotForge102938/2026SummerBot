@@ -33,7 +33,6 @@ import org.firstinspires.ftc.teamcode.subsystems.DriveSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.ConfigurationSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.GateSubsystem;
-import org.firstinspires.ftc.teamcode.subsystems.LauncherFeeder;
 import org.firstinspires.ftc.teamcode.subsystems.LauncherSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.VisionSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.RobotProfile;
@@ -47,8 +46,10 @@ public class CompetitionBotTeleOp extends OpMode {
     private LauncherSubsystem launcher;
     private GateSubsystem gate;
     private boolean gateInitialized;
+    private boolean gateOverride;
+    private boolean launcherReady;
     private boolean gateOpen;
-    private boolean gateButtonWasDown;
+    private boolean gateOverrideArmed;
     private boolean gateTwoControllers;
     private boolean launcherInitialized;
     private boolean driveInitialized;
@@ -63,8 +64,9 @@ public class CompetitionBotTeleOp extends OpMode {
         gate = new GateSubsystem(profile.launcherGate);
         gate.init(hardwareMap);
         gateInitialized = true;
+        gateOverride = false;
+        launcherReady = false;
         gateOpen = false;
-        gateButtonWasDown = gamepad1.b;
         drive.init(hardwareMap, profile);
         driveInitialized = true;
         intake = new IntakeSubsystem(false, profile);
@@ -79,14 +81,14 @@ public class CompetitionBotTeleOp extends OpMode {
         HiveTrackingController tracking = new HiveTrackingController(
                 vision, preferences, drive::getYawRateDegreesPerSecond);
         controller = new TeleopController(drive,
-                new MechanismCoordinator(intake, launcher, LauncherFeeder.DISABLED,
+                new MechanismCoordinator(intake, launcher, this::updateLauncherGate,
                         profile.intakeFeedAssistPercent),
                 preferences, tracking);
         controller.setIntakeProfile(profile.robot, profile.intakeDefaultSpeedPercent);
         display = new StarterBotTelemetry(telemetry, configuration, controller, tracking, launcher);
-        configuration.init(telemetry, gamepad1, preferences, true);
+        configuration.init(telemetry, gamepad1, preferences, true, true);
         gateTwoControllers = configuration.isTwoControllers();
-        gateButtonWasDown = gateGamepad().b;
+        gateOverrideArmed = !gateGamepad().b;
         configuration.setRobotProfileName(profile.name);
         publishConfiguration();
     }
@@ -94,7 +96,7 @@ public class CompetitionBotTeleOp extends OpMode {
     @Override
     public void init_loop() {
         configuration.updateInit(gamepad1, gamepad2);
-        updateGateToggle();
+        updateGateOverride();
         publishConfiguration();
     }
 
@@ -110,7 +112,9 @@ public class CompetitionBotTeleOp extends OpMode {
                 controller.configure(configuration, gamepad1);
             }
             gateTwoControllers = configuration.isTwoControllers();
-            gateButtonWasDown = gateGamepad().b;
+            if (gateGamepad().b && !gateOverride) {
+                gateOverrideArmed = false;
+            }
         }
         display.publish();
     }
@@ -123,27 +127,50 @@ public class CompetitionBotTeleOp extends OpMode {
 
     @Override
     public void loop() {
-        updateGateToggle();
-        if (configuration.isTwoControllers()) {
-            controller.update(gamepad1, gamepad2);
-        } else {
-            controller.update(gamepad1);
+        updateGateOverride();
+        try {
+            if (configuration.isTwoControllers()) {
+                controller.update(gamepad1, gamepad2);
+            } else {
+                controller.update(gamepad1);
+            }
+        } catch (RuntimeException exception) {
+            gateOverride = false;
+            launcherReady = false;
+            setGateOpen(false);
+            throw exception;
         }
         display.publish();
     }
 
-    private void updateGateToggle() {
+    private void updateGateOverride() {
         boolean selectedTwo = configuration.isTwoControllers();
         boolean buttonDown = (selectedTwo ? gamepad2 : gamepad1).b;
         if (selectedTwo != gateTwoControllers) {
             gateTwoControllers = selectedTwo;
-            gateButtonWasDown = buttonDown;
+            gateOverrideArmed = !buttonDown;
         }
-        if (buttonDown && !gateButtonWasDown) {
-            gateOpen = !gateOpen;
-            gate.update(gateOpen);
+        if (!buttonDown) {
+            gateOverrideArmed = true;
         }
-        gateButtonWasDown = buttonDown;
+        gateOverride = buttonDown && gateOverrideArmed;
+        applyGateState();
+    }
+
+    private void updateLauncherGate(boolean ready) {
+        launcherReady = ready;
+        applyGateState();
+    }
+
+    private void applyGateState() {
+        setGateOpen(gateOverride || (!configuration.isManualGate() && launcherReady));
+    }
+
+    private void setGateOpen(boolean open) {
+        if (gateOpen != open) {
+            gate.update(open);
+            gateOpen = open;
+        }
     }
 
     private com.qualcomm.robotcore.hardware.Gamepad gateGamepad() {
@@ -157,6 +184,8 @@ public class CompetitionBotTeleOp extends OpMode {
             gamepad2.stopRumble();
         }
         if (gateInitialized) {
+            gateOverride = false;
+            launcherReady = false;
             gate.update(false);
             gateOpen = false;
         }

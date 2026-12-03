@@ -6,8 +6,8 @@
   "intake": { "motorDirection": "REVERSE", "defaultSpeedPercent": 75, "feedAssistPercent": 35 },
   "launcher": {
     "gate": { "name": "gate", "openPosition": 0, "closedPosition": 0.3 },
-    "feedVelocityMarginTicksPerSecond": 125,
-    "pidf": { "p": 40, "i": 0, "d": 0, "f": 13.0 },
+    "feedVelocityMarginTicksPerSecond": 50,
+    "pidf": { "p": 40, "i": 0, "d": 0, "f": 15.5 },
     "motors": [
       { "name": "launcher", "direction": "FORWARD" }
     ]

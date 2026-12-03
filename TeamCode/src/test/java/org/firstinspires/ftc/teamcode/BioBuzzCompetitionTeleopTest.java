@@ -62,7 +62,8 @@ public class BioBuzzCompetitionTeleopTest {
                 MockedConstruction<MechanismCoordinator> mechanisms =
                         mockConstruction(MechanismCoordinator.class,
                                 (mock, context) -> {
-                                    assertSame(LauncherFeeder.DISABLED, context.arguments().get(2));
+                                    assertTrue(context.arguments().get(2) instanceof LauncherFeeder);
+                                    assertNotSame(LauncherFeeder.DISABLED, context.arguments().get(2));
                                     assertEquals(profile.intakeFeedAssistPercent,
                                             context.arguments().get(3));
                                 });
@@ -124,19 +125,21 @@ public class BioBuzzCompetitionTeleopTest {
             verify(gates.constructed().get(0), times(1)).update(true);
             opMode.gamepad1.b = false;
             opMode.loop();
-            opMode.gamepad1.b = true;
-            opMode.loop();
             verify(gates.constructed().get(0), times(1)).update(false);
-            opMode.gamepad1.b = false;
-            opMode.loop();
             opMode.gamepad1.b = true;
             opMode.loop();
             verify(gates.constructed().get(0), times(2)).update(true);
+            opMode.gamepad1.b = false;
+            opMode.loop();
+            verify(gates.constructed().get(0), times(2)).update(false);
+            opMode.gamepad1.b = true;
+            opMode.loop();
+            verify(gates.constructed().get(0), times(3)).update(true);
             verify(controller, times(8)).update(opMode.gamepad1);
             verify(controller, never()).updateInit(any());
             verify(drives.constructed().get(0), never()).resetHeading();
             opMode.stop();
-            verify(gates.constructed().get(0), times(2)).update(false);
+            verify(gates.constructed().get(0), times(3)).update(false);
             verify(controller).stop();
             verify(opMode.gamepad1).stopRumble();
             verify(visions.constructed().get(0)).stop();
@@ -145,7 +148,7 @@ public class BioBuzzCompetitionTeleopTest {
     }
 
     @Test
-    public void gateTogglesDuringInitAndRetainsPositionAcrossStart() {
+    public void gateHoldDuringInitRemainsOpenAcrossStartAndClosesOnRelease() {
         RobotProfile profile = RobotProfile.load(new java.io.File("../robot-configs"),
                 "biobuzz-competitionbot", "competitionbot");
         try (MockedStatic<RobotProfile> profiles = mockStatic(RobotProfile.class);
@@ -182,9 +185,10 @@ public class BioBuzzCompetitionTeleopTest {
             verify(gate, never()).update(false);
             opMode.gamepad1.b = false;
             opMode.loop();
+            verify(gate).update(false);
             opMode.gamepad1.b = true;
             opMode.loop();
-            verify(gate).update(false);
+            verify(gate, times(2)).update(true);
             opMode.stop();
             verify(gate, times(2)).update(false);
         }
@@ -217,6 +221,10 @@ public class BioBuzzCompetitionTeleopTest {
             op.init_loop();
             op.gamepad1.dpad_up = false;
             op.init_loop();
+            op.gamepad1.dpad_up = true;
+            op.init_loop();
+            op.gamepad1.dpad_up = false;
+            op.init_loop();
             op.gamepad1.dpad_right = true;
             op.init_loop();
             verify(gate, never()).update(anyBoolean());
@@ -232,11 +240,149 @@ public class BioBuzzCompetitionTeleopTest {
             op.gamepad1.b = true;
             op.gamepad2.b = false;
             op.loop();
+            verify(gate).update(false);
             op.gamepad2.b = true;
             op.loop();
-            verify(gate).update(false);
+            verify(gate, times(2)).update(true);
             verify(controllers.constructed().get(0), times(3)).update(op.gamepad1, op.gamepad2);
             op.stop();
+        }
+    }
+
+    @Test
+    public void gateCombinesAutomaticReadinessAndForceOpenOverride() {
+        RobotProfile profile = RobotProfile.load(new java.io.File("../robot-configs"),
+                "biobuzz-competitionbot", "competitionbot");
+        java.util.concurrent.atomic.AtomicReference<LauncherFeeder> feeder =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        try (MockedStatic<RobotProfile> profiles = mockStatic(RobotProfile.class);
+                MockedConstruction<GateSubsystem> gates = mockConstruction(GateSubsystem.class);
+                MockedConstruction<DriveSubsystem> drives = mockConstruction(DriveSubsystem.class);
+                MockedConstruction<IntakeSubsystem> intakes = mockConstruction(IntakeSubsystem.class);
+                MockedConstruction<LauncherSubsystem> launchers = mockConstruction(LauncherSubsystem.class);
+                MockedConstruction<VisionSubsystem> visions = mockConstruction(VisionSubsystem.class);
+                MockedConstruction<DriveModePreferences> prefs = mockConstruction(DriveModePreferences.class);
+                MockedConstruction<MechanismCoordinator> mechanisms =
+                        mockConstruction(MechanismCoordinator.class,
+                                (mock, context) -> feeder.set((LauncherFeeder) context.arguments().get(2)));
+                MockedConstruction<TeleopController> controllers = mockConstruction(TeleopController.class);
+                MockedConstruction<StarterBotTelemetry> displays = mockConstruction(StarterBotTelemetry.class)) {
+            profiles.when(() -> RobotProfile.loadActive("competitionbot")).thenReturn(profile);
+            CompetitionBotTeleOp op = new CompetitionBotTeleOp();
+            op.hardwareMap = mock(HardwareMap.class);
+            op.gamepad1 = mock(Gamepad.class);
+            op.gamepad2 = mock(Gamepad.class);
+            op.telemetry = mock(Telemetry.class);
+            op.init();
+            GateSubsystem gate = gates.constructed().get(0);
+            op.start();
+            feeder.get().update(false);
+            verify(gate, never()).update(anyBoolean());
+            feeder.get().update(true);
+            verify(gate).update(true);
+            op.gamepad1.b = true;
+            op.loop();
+            feeder.get().update(false);
+            verify(gate, never()).update(false);
+            op.gamepad1.b = false;
+            op.loop();
+            verify(gate).update(false);
+            op.gamepad1.b = true;
+            op.loop();
+            verify(gate, times(2)).update(true);
+            feeder.get().update(true);
+            op.gamepad1.b = false;
+            op.loop();
+            verify(gate, times(1)).update(false);
+            feeder.get().update(false);
+            verify(gate, times(2)).update(false);
+            op.stop();
+            verify(gate, times(3)).update(false);
+        }
+    }
+
+    @Test
+    public void manualGateIgnoresReadinessAndFollowsGunnerOverride() {
+        RobotProfile profile = RobotProfile.load(new java.io.File("../robot-configs"),
+                "biobuzz-competitionbot", "competitionbot");
+        java.util.concurrent.atomic.AtomicReference<LauncherFeeder> feeder =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        try (MockedStatic<RobotProfile> profiles = mockStatic(RobotProfile.class);
+                MockedConstruction<GateSubsystem> gates = mockConstruction(GateSubsystem.class);
+                MockedConstruction<DriveSubsystem> drives = mockConstruction(DriveSubsystem.class);
+                MockedConstruction<IntakeSubsystem> intakes = mockConstruction(IntakeSubsystem.class);
+                MockedConstruction<LauncherSubsystem> launchers = mockConstruction(LauncherSubsystem.class);
+                MockedConstruction<VisionSubsystem> visions = mockConstruction(VisionSubsystem.class);
+                MockedConstruction<DriveModePreferences> prefs = mockConstruction(DriveModePreferences.class,
+                        (mock, context) -> when(mock.isTwoControllers()).thenReturn(true));
+                MockedConstruction<MechanismCoordinator> mechanisms =
+                        mockConstruction(MechanismCoordinator.class,
+                                (mock, context) -> feeder.set((LauncherFeeder) context.arguments().get(2)));
+                MockedConstruction<TeleopController> controllers = mockConstruction(TeleopController.class);
+                MockedConstruction<StarterBotTelemetry> displays = mockConstruction(StarterBotTelemetry.class)) {
+            profiles.when(() -> RobotProfile.loadActive("competitionbot")).thenReturn(profile);
+            CompetitionBotTeleOp op = new CompetitionBotTeleOp();
+            op.hardwareMap = mock(HardwareMap.class);
+            op.gamepad1 = mock(Gamepad.class);
+            op.gamepad2 = mock(Gamepad.class);
+            op.telemetry = mock(Telemetry.class);
+            op.init();
+            op.gamepad2.dpad_up = true;
+            op.init_loop();
+            op.gamepad2.dpad_up = false;
+            op.init_loop();
+            op.gamepad2.dpad_right = true;
+            op.init_loop();
+            verify(prefs.constructed().get(0)).saveManualGate(true);
+            op.start();
+            GateSubsystem gate = gates.constructed().get(0);
+            feeder.get().update(true);
+            op.gamepad1.b = true;
+            op.loop();
+            verify(gate, never()).update(anyBoolean());
+            op.gamepad2.b = true;
+            op.loop();
+            verify(gate).update(true);
+            op.gamepad2.b = false;
+            op.loop();
+            verify(gate).update(false);
+            feeder.get().update(false);
+            feeder.get().update(true);
+            verify(gate, times(1)).update(true);
+            op.stop();
+            verify(gate, times(2)).update(false);
+        }
+    }
+
+    @Test
+    public void gateClosesOnControllerFailureEvenWithOverride() {
+        RobotProfile profile = RobotProfile.load(new java.io.File("../robot-configs"),
+                "biobuzz-competitionbot", "competitionbot");
+        try (MockedStatic<RobotProfile> profiles = mockStatic(RobotProfile.class);
+                MockedConstruction<GateSubsystem> gates = mockConstruction(GateSubsystem.class);
+                MockedConstruction<DriveSubsystem> drives = mockConstruction(DriveSubsystem.class);
+                MockedConstruction<IntakeSubsystem> intakes = mockConstruction(IntakeSubsystem.class);
+                MockedConstruction<LauncherSubsystem> launchers = mockConstruction(LauncherSubsystem.class);
+                MockedConstruction<VisionSubsystem> visions = mockConstruction(VisionSubsystem.class);
+                MockedConstruction<DriveModePreferences> prefs = mockConstruction(DriveModePreferences.class);
+                MockedConstruction<TeleopController> controllers = mockConstruction(TeleopController.class);
+                MockedConstruction<StarterBotTelemetry> displays = mockConstruction(StarterBotTelemetry.class)) {
+            profiles.when(() -> RobotProfile.loadActive("competitionbot")).thenReturn(profile);
+            CompetitionBotTeleOp op = new CompetitionBotTeleOp();
+            op.hardwareMap = mock(HardwareMap.class);
+            op.gamepad1 = mock(Gamepad.class);
+            op.gamepad2 = mock(Gamepad.class);
+            op.telemetry = mock(Telemetry.class);
+            op.init();
+            op.start();
+            GateSubsystem gate = gates.constructed().get(0);
+            TeleopController controller = controllers.constructed().get(0);
+            op.gamepad1.b = true;
+            op.loop();
+            verify(gate).update(true);
+            doThrow(new IllegalStateException("Launcher failed")).when(controller).update(op.gamepad1);
+            assertThrows(IllegalStateException.class, op::loop);
+            verify(gate).update(false);
         }
     }
 

@@ -13,6 +13,7 @@ public class DriveModePreferences {
     private static final String DRIVE_SPEED = "drive_speed_percent";
     private static final String BUMPER_SPEED = "bumper_speed_percent";
     private static final String TWO_CONTROLLERS = "two_controllers";
+    private static final String MANUAL_GATE = "competition_manual_gate";
     private final SharedPreferences preferences;
 
     public DriveModePreferences(Context context) {
@@ -50,6 +51,16 @@ public class DriveModePreferences {
     public void saveTwoControllers(boolean value) {
         if (!preferences.edit().putBoolean(TWO_CONTROLLERS, value).commit()) {
             throw new IllegalStateException("Unable to save controller selection");
+        }
+    }
+
+    public boolean isManualGate() {
+        return preferences.getBoolean(MANUAL_GATE, false);
+    }
+
+    public void saveManualGate(boolean value) {
+        if (!preferences.edit().putBoolean(MANUAL_GATE, value).commit()) {
+            throw new IllegalStateException("Unable to save gate mode");
         }
     }
 
@@ -123,6 +134,5 @@ public class DriveModePreferences {
             throw new IllegalStateException("Unable to save the tracking alliance");
         }
     }
-
 
 }

@@ -42,9 +42,13 @@ red **NOT SCORABLE** for valid vision without an eligible target, yellow
 **SEARCHING** for missing/invalid/stale vision, and uncolored **MANUAL** when
 aiming is inactive. These labels do not change target selection or drive behavior.
 CompetitionBot uses one launcher motor and a positional feeder gate.
-In TeleOp, tap B on the selected mechanism controller during INIT or after START to toggle the gate independently of
-launcher speed. It closes on initialization and STOP, and retains its selected
-position across START. The launcher encoder still determines readiness.
+In CompetitionBot TeleOp, choose **Gate mode** during INIT: **Auto** (default)
+opens the gate when the requested launcher is ready; **Manual** opens it only
+while B is held. The selection is saved and locked at START. In either mode,
+hold B on the selected mechanism controller during INIT or after START to force
+the gate open. On release the gate follows the selected mode. An active hold
+carries across START, and the gate closes on initialization and STOP. Launcher
+readiness still controls intake feed assist in both modes. Autonomous is unaffected.
 
 Select **Configuration Test** under **2 - (Tests)**. During INIT,
 use either controller's D-pad Up/Down to select the Alliance, Drive mode, or Starting
@@ -116,7 +120,7 @@ With two controllers:
   Share+Options (or Back+Start) drive-mode toggle, and Options (or Start)
   heading reset. Its touchpad adjusts drive and bumper speeds.
 * Gamepad 2 controls shooting (right bumper), intake (triggers), CompetitionBot
-  gate (B), launcher speed (D-pad up/down), and intake speed (D-pad left/right).
+  gate override (hold B), launcher speed (D-pad up/down), and intake speed (D-pad left/right).
 
 The two live drive speeds and controller count appear in match telemetry.
 Gamepad 1's match-time speed adjustments are temporary; the saved INIT values

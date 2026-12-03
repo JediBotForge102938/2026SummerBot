@@ -16,6 +16,7 @@ public class DriveModePreferences {
     private static final String RED_ALLIANCE = "red_alliance";
     private static final String SCORING_START = "scoring_start";
     private static final String TWO_CONTROLLERS = "two_controllers";
+    private static final String MANUAL_GATE = "competition_manual_gate";
     private final Preferences preferences =
             Preferences.userRoot().node("biobuzz/starterbot/teleop");
 
@@ -52,6 +53,15 @@ public class DriveModePreferences {
 
     public void saveTwoControllers(boolean value) {
         preferences.putBoolean(TWO_CONTROLLERS, value);
+        flush();
+    }
+
+    public boolean isManualGate() {
+        return preferences.getBoolean(MANUAL_GATE, false);
+    }
+
+    public void saveManualGate(boolean value) {
+        preferences.putBoolean(MANUAL_GATE, value);
         flush();
     }
 
@@ -128,6 +138,5 @@ public class DriveModePreferences {
         preferences.putBoolean(RED_ALLIANCE, redAlliance);
         flush();
     }
-
 
 }

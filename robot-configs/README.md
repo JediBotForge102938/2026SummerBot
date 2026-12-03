@@ -59,13 +59,12 @@ position and orientation: 9.5 cm from the back, centered left-to-right,
 31.8 cm above the floor, facing rearward and tilted 37 degrees upward with
 zero roll for StarterBot. Yaw is measured counterclockwise from robot forward;
 pitch is positive upward; roll is clockwise looking in the camera's forward
-direction. The field-tracking test uses these values for a provisional diagnostic
-position, but Limelight observations are not fused into the field pose.
+direction. Limelight observations are not fused into the Pedro field pose.
 Set `limelight.inverted` to `true` when the camera is mounted upside down
 (rotated 180 degrees around its lens axis); use `false` for an upright camera.
 The flag normalizes observations for hive classification and aiming. Keep
 `rollDegrees` as the physical mounting roll (180 degrees for an inverted
-camera); the field-tracking diagnostic avoids applying that rotation twice.
+camera).
 Profiles without the flag retain the upright behavior. Limelight's stream
 orientation is display-only and must not be used as an observation correction.
 Verify hive classification and aiming direction on the physical robot.
@@ -109,13 +108,13 @@ Neither roll nor opening-normal readings certify damper contact or a fully settl
 Each profile also specifies the intake motor direction: FORWARD for StarterBot
 and REVERSE for CompetitionBot. TeleOp intake defaults are 100% and 75%,
 respectively. StarterBot's `intake.leftServoDirection` is REVERSE and
-`intake.rightServoDirection` is FORWARD; both TeleOp and Auto Shoot use these
+`intake.rightServoDirection` is FORWARD; TeleOp uses these
 profile directions. Profiles without these optional fields retain the original
 left FORWARD/right REVERSE defaults. TeleOp intake assists are 50% and 35%,
 respectively. D-pad left/right
 adjusts the TeleOp intake speed in 5% increments; the last setting is stored
 separately by robot. Assist is added to the manual power and the result clamped
-to the motor range. Auto Shoot's intake powers are unchanged.
+to the motor range.
 `drive.mirrorStrafe` is false for StarterBot
 and true for CompetitionBot, reversing only the robot-relative lateral drive
 component after any field-centric transform. `launcher.motors` lists each motor
@@ -228,10 +227,10 @@ The competition profile maps `launcher` to Expansion Hub port 3 and uses
 FORWARD for its motor direction. Readiness requires its encoder speed above
 target minus 125 ticks/s for 200 ms; at or below target minus 150 ticks/s removes
 readiness. Its positional servo is named `gate`, with open position 0.0 and
-closed position 0.3. In TeleOp, B toggles the gate during INIT or after START,
-independently of launcher speed; it closes during initialization and STOP and
-retains its position across START. Auto Shoot opens it only when
-its launcher readiness, alignment and stationary checks permit feeding.
+closed position 0.3. In TeleOp, readiness opens the gate automatically; hold B
+to force it open during INIT or after START. Releasing B returns to automatic
+control. An active hold carries across START; the gate closes on initialization
+and STOP.
 The StarterBot windmill is a separate feeder subsystem.
 The competition TeleOp now uses the same `TeleopController` and controls as the
 StarterBot, including hive tracking, selected-speed aiming translation, rumble and alliance
@@ -422,12 +421,14 @@ A is held and a scorable hive is locked.
 
 Drive mode, launcher target, and tracking alliance are saved in preferences.
 
-CompetitionBot TeleOp shares these controls except that B toggles its gate
-open or closed independently of launcher readiness. In two-controller mode,
+CompetitionBot TeleOp adds **Gate mode** to INIT. **Auto** (default) opens the
+gate when the requested launcher is ready; **Manual** opens it only while B is
+held. Either controller can select the mode, which is saved and locked at START.
+Holding B forces the gate open in either mode. In two-controller mode,
 gamepad 2 controls the gate both during INIT and after START. The right bumper runs the
-launcher; readiness still controls the intake feed assist. B held while INIT
-begins must be released before toggling, and holding B across START does not
-cause an additional toggle. A disconnect does not transfer controls; Driver
+launcher; readiness still controls the intake feed assist in both modes. This
+setting does not change autonomous. B held while INIT
+begins must be released before activating the override. A disconnect does not transfer controls; Driver
 Station STOP is the safety backup.
 
 Both TeleOps offer Drive speed and Bumper speed in the INIT menu. D-pad left/right
